@@ -1,0 +1,56 @@
+name: Build ZYTRON PRO APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract Project ZIP
+        run: |
+          if [ ! -f "./gradlew" ]; then
+            ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+            if [ -z "$ZIP" ]; then
+              echo "ERROR: Project ZIP or gradlew not found."
+              exit 1
+            fi
+            unzip -q "$ZIP" -d extracted
+          fi
+
+      - name: Find Gradle Project
+        run: |
+          GRADLEW=$(find . -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> $GITHUB_ENV
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZYTRON-PRO-APK
+          path: "**/build/outputs/apk/debug/*.apk"
